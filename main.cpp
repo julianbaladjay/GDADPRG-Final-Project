@@ -189,7 +189,11 @@ public:
         buttons.clear();
         selectedIndex = 0;
         
-        addObject(new ACO_Background("bg","RoadTexture",50,12,6,0,0));
+        addObject(new ACO_Background("bg","0",50,12,5,0,0));
+        addObject(new ACO_Background("bg2","5",50,12,1,250,0));
+        addObject(new ACO_Background("bg3","6",50,12,4,300,0));
+        addObject(new ACO_Background("bg4","7",50,12,1,500,0));
+        addObject(new ACO_Background("bg5","0",50,12,6,550,0));
         addObject(new GD_TextObject("menu-title","ROAD FIGHTER",50,100));
 
         ACO_Button* playBtn = new ACO_Button("btn-play","PLAY");
@@ -246,8 +250,13 @@ public:
     ControlsScene() : GD_Scene("ControlsScene") {}
 
     void onLoad() override {
+        addObject(new ACO_Background("bg","0",50,12,5,0,0));
+        addObject(new ACO_Background("bg2","5",50,12,1,250,0));
+        addObject(new ACO_Background("bg3","6",50,12,4,300,0));
+        addObject(new ACO_Background("bg4","7",50,12,1,500,0));
+        addObject(new ACO_Background("bg5","0",50,12,6,550,0));
         addObject(new GD_TextObject("controls-title","CONTROLS",50,100));
-        addObject(new GD_TextObject("controls-info","LEFT/RIGHT: Move\nESC: Pause / Back",70,150));
+        addObject(new GD_TextObject("controls-info","LEFT/RIGHT: Move\nESC: Pause / Back",50,150));
     }
 
     void onUnload() override {
@@ -284,6 +293,11 @@ public:
         buttons.clear();
         selectedIndex = 0;
         
+        addObject(new ACO_Background("bg","0",50,12,5,0,0));
+        addObject(new ACO_Background("bg2","5",50,12,1,250,0));
+        addObject(new ACO_Background("bg3","6",50,12,4,300,0));
+        addObject(new ACO_Background("bg4","7",50,12,1,500,0));
+        addObject(new ACO_Background("bg5","0",50,12,6,550,0));
         addObject(new GD_TextObject("pause-title","PAUSED",50,100));
 
         ACO_Button* resumeBtn = new ACO_Button("btn-resume","RESUME");

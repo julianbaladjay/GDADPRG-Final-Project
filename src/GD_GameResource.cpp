@@ -3,9 +3,9 @@
 GD_GameResource* GD_GameResource::myInstance = nullptr;
 
 GD_GameResource::GD_GameResource(){
-    if(texture.loadFromFile("slither_assets.png")
+    if(texture.loadFromFile("level1.png")
             && font.openFromFile("PixelOperator.ttf") ){
-        atlas = createDictionary("slither_assets.atlas");
+        atlas = createDictionary("level1.atlas");
 	}
 }
 
