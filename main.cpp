@@ -17,6 +17,7 @@
 #include "src/GD_ScenedGameEngine.h"
 #include "src/ACO_GameData.h"
 #include "src/ACO_Button.h"
+#include "src/ACO_MenuScene.h"
 
 #include "src/ACO_ColliderComp.h"
 #include "src/ACO_SnakeColliderComp.h"
@@ -27,7 +28,67 @@
 #include <ctime>
 #include <functional>
 
+// Menu Engine - integrates with existing GD_BaseEngine architecture
+class MenuEngine : public GD_ScenedGameEngine {
+private:
+    bool showingPauseMenu;
+    bool shouldClose;
+    
+public:
+    MenuEngine() : showingPauseMenu(false), shouldClose(false) {}
+    
+    void init() override {
+        GD_ScenedGameEngine::init();
+        
+        // Create main menu scene
+        ACO_MenuScene* mainMenuScene = new ACO_MenuScene("MainMenu");
+        mainMenuScene->setMenuType(ACO_MenuScene::MAIN_MENU);
+        getSceneManager()->registerScene(mainMenuScene);
+        
+        // Create pause menu scene
+        ACO_MenuScene* pauseMenuScene = new ACO_MenuScene("PauseMenu");
+        pauseMenuScene->setMenuType(ACO_MenuScene::PAUSE_MENU);
+        getSceneManager()->registerScene(pauseMenuScene);
+        
+        // Load the main menu
+        getSceneManager()->loadScene("MainMenu");
+    }
+    
+    void keyPressTrigger(sf::Keyboard::Scan keyCode) override {
+        // Handle keyboard input for menu navigation
+        GD_Scene* currentScene = getSceneManager()->getCurrentScene();
+        if (currentScene) {
+            ACO_MenuScene* menuScene = dynamic_cast<ACO_MenuScene*>(currentScene);
+            if (menuScene) {
+                menuScene->handleKeyPress(keyCode);
+            }
+        }
+        
+        // Toggle between main menu and pause menu with P key (for demo)
+        if (keyCode == sf::Keyboard::Scan::P) {
+            showingPauseMenu = !showingPauseMenu;
+            if (showingPauseMenu)
+                getSceneManager()->loadScene("PauseMenu");
+            else
+                getSceneManager()->loadScene("MainMenu");
+        }
+        
+        // Exit with Escape key
+        if (keyCode == sf::Keyboard::Scan::Escape) {
+            shouldClose = true;
+        }
+    }
+    
+    bool getShouldClose() const { return shouldClose; }
+};
 int main()
+{
+    MenuEngine engine;
+    engine.run("Menu Prototype", 800, 600);
+    return 0;
+}
+
+/*int main()
 {
     sf::RenderWindow window(sf::VideoMode({200, 200}), "SFML works!");
     sf::CircleShape shape(100.f);
@@ -45,4 +106,4 @@ int main()
         window.draw(shape);
         window.display();
     }
-}
+}*/
