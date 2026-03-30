@@ -148,7 +148,6 @@ public:
     }
 
     void onUnload() override {
-        for (GD_GameObject* obj : getAllObjects()) delete obj;
         removeAllObjects();
     }
 
@@ -163,7 +162,7 @@ public:
         else if (keyCode == sf::Keyboard::Scan::Right) {
             if (x < 6) playerCar->setTileXY(x + 1, y);
         }
-        else if (keyCode == sf::Keyboard::Scan::P) {
+        else if (keyCode == sf::Keyboard::Scan::Escape) {
         // Pause the game
         GD_SceneManager* sman = GD_SceneManager::createInstance();
         sman->loadScene("PauseMenu");
@@ -186,6 +185,10 @@ public:
     MenuScene() : GD_Scene("MenuScene"), selectedIndex(0) {}
 
     void onLoad() override {
+        // Clear buttons vector and reset selection
+        buttons.clear();
+        selectedIndex = 0;
+        
         addObject(new ACO_Background("bg","RoadTexture",50,12,6,0,0));
         addObject(new GD_TextObject("menu-title","ROAD FIGHTER",50,100));
 
@@ -196,16 +199,21 @@ public:
         buttons.push_back(playBtn);
         addObject(playBtn);
 
+        ACO_Button* controlsBtn = new ACO_Button("btn-controls","CONTROLS");
+        controlsBtn->setPosition(300, 300);
+        controlsBtn->setSize(200, 80);
+        buttons.push_back(controlsBtn);
+        addObject(controlsBtn);
+
         ACO_Button* quitBtn = new ACO_Button("btn-quit","QUIT");
-        quitBtn->setPosition(300, 300);
+        quitBtn->setPosition(300, 400);
         quitBtn->setSize(200, 80);
         buttons.push_back(quitBtn);
         addObject(quitBtn);
     }
 
     void onUnload() override {
-        for (GD_GameObject* obj : getAllObjects())
-            delete obj;
+        buttons.clear();
         removeAllObjects();
     }
 
@@ -217,10 +225,45 @@ public:
         }
         else if (keyCode == sf::Keyboard::Scan::Enter) {
             if (buttons[selectedIndex]->getName() == "btn-play") {
-                GD_SceneManager::createInstance()->loadScene("GameScene");
+                GD_SceneManager* sman = GD_SceneManager::createInstance();
+                sman->loadScene("GameScene");
+            }
+            else if (buttons[selectedIndex]->getName() == "btn-controls") {
+                GD_SceneManager* sman = GD_SceneManager::createInstance();
+                sman->loadScene("ControlsScene");
             }
             else if (buttons[selectedIndex]->getName() == "btn-quit") {
-                // Quit logic handled by engine
+                exit(0);
+            }
+        }
+    }
+
+    void keyReleaseTrigger(sf::Keyboard::Scan){}
+};
+
+class ControlsScene : public GD_Scene {
+public:
+    ControlsScene() : GD_Scene("ControlsScene") {}
+
+    void onLoad() override {
+        addObject(new GD_TextObject("controls-title","CONTROLS",50,100));
+        addObject(new GD_TextObject("controls-info","LEFT/RIGHT: Move\nESC: Pause / Back",70,150));
+    }
+
+    void onUnload() override {
+        removeAllObjects();
+    }
+
+    void keyPressTrigger(sf::Keyboard::Scan keyCode){
+        if (keyCode == sf::Keyboard::Scan::Escape) {
+            GD_SceneManager* sman = GD_SceneManager::createInstance();
+            std::string previousScene = sman->getPreviousSceneName();
+            
+            // If there's a valid previous scene, return to it; otherwise default to MenuScene
+            if (!previousScene.empty()) {
+                sman->loadScene(previousScene);
+            } else {
+                sman->loadScene("MenuScene");
             }
         }
     }
@@ -237,6 +280,10 @@ public:
     PauseMenuScene() : GD_Scene("PauseMenu"), selectedIndex(0) {}
 
     void onLoad() override {
+        // Clear buttons vector and reset selection
+        buttons.clear();
+        selectedIndex = 0;
+        
         addObject(new GD_TextObject("pause-title","PAUSED",50,100));
 
         ACO_Button* resumeBtn = new ACO_Button("btn-resume","RESUME");
@@ -246,11 +293,11 @@ public:
         buttons.push_back(resumeBtn);
         addObject(resumeBtn);
 
-        ACO_Button* menuBtn = new ACO_Button("btn-menu","MAIN MENU");
-        menuBtn->setPosition(300, 300);
-        menuBtn->setSize(200, 80);
-        buttons.push_back(menuBtn);
-        addObject(menuBtn);
+        ACO_Button* controlsBtn = new ACO_Button("btn-controls","CONTROLS");
+        controlsBtn->setPosition(300, 300);
+        controlsBtn->setSize(200, 80);
+        buttons.push_back(controlsBtn);
+        addObject(controlsBtn);
 
         ACO_Button* quitBtn = new ACO_Button("btn-quit","QUIT");
         quitBtn->setPosition(300, 400);
@@ -273,13 +320,15 @@ public:
         }
         else if (keyCode == sf::Keyboard::Scan::Enter) {
             if (buttons[selectedIndex]->getName() == "btn-resume") {
-                GD_SceneManager::createInstance()->loadScene("GameScene");
+                GD_SceneManager* sman = GD_SceneManager::createInstance();
+                sman->loadScene("GameScene");
             }
-            else if (buttons[selectedIndex]->getName() == "btn-menu") {
-                GD_SceneManager::createInstance()->loadScene("MenuScene");
+            else if (buttons[selectedIndex]->getName() == "btn-controls") {
+                GD_SceneManager* sman = GD_SceneManager::createInstance();
+                sman->loadScene("ControlsScene");
             }
             else if (buttons[selectedIndex]->getName() == "btn-quit") {
-                // Quit logic handled by engine
+                exit(0);
             }
         }
     }
@@ -295,7 +344,8 @@ public:
 
         // Register scenes
         sman->registerScene(new MenuScene());
-        sman->registerScene(new GameScene());       // your gameplay scene
+        sman->registerScene(new GameScene());
+        sman->registerScene(new ControlsScene());
         sman->registerScene(new PauseMenuScene());
 
         // Start at menu
@@ -308,6 +358,8 @@ public:
             menu->keyPressTrigger(keyCode);
         if (auto game = dynamic_cast<GameScene*>(sman->getCurrentScene()))
             game->keyPressTrigger(keyCode);
+        if (auto controls = dynamic_cast<ControlsScene*>(sman->getCurrentScene()))
+            controls->keyPressTrigger(keyCode);
         if (auto pause = dynamic_cast<PauseMenuScene*>(sman->getCurrentScene()))
             pause->keyPressTrigger(keyCode);
     }
@@ -318,6 +370,8 @@ public:
             menu->keyReleaseTrigger(keyCode);
         if (auto game = dynamic_cast<GameScene*>(sman->getCurrentScene()))
             game->keyReleaseTrigger(keyCode);
+        if (auto controls = dynamic_cast<ControlsScene*>(sman->getCurrentScene()))
+            controls->keyReleaseTrigger(keyCode);
         if (auto pause = dynamic_cast<PauseMenuScene*>(sman->getCurrentScene()))
             pause->keyReleaseTrigger(keyCode);
     }

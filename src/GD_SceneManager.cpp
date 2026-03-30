@@ -10,6 +10,7 @@ GD_SceneManager* GD_SceneManager::createInstance(){
 
 GD_SceneManager::GD_SceneManager(){
     currentScene = nullptr;
+    previousSceneName = "";
 }
 
 GD_SceneManager::~GD_SceneManager(){ 
@@ -34,8 +35,10 @@ GD_Scene* GD_SceneManager::loadScene(std::string id){
         return currentScene;
     
     GD_Scene* newCurrentScene = findScene(id);
-    if(nullptr!=currentScene)
+    if(nullptr!=currentScene){
+        previousSceneName = currentScene->getName();
         currentScene->onUnload();
+    }
     newCurrentScene->onLoad();
     currentScene = newCurrentScene;
     return newCurrentScene;
@@ -43,6 +46,10 @@ GD_Scene* GD_SceneManager::loadScene(std::string id){
 
 GD_Scene* GD_SceneManager::getCurrentScene(){
     return currentScene;
+}
+
+std::string GD_SceneManager::getPreviousSceneName(){
+    return previousSceneName;
 }
 
 void GD_SceneManager::updateCurrentScene(sf::Time deltaTime){
@@ -54,5 +61,3 @@ void GD_SceneManager::drawCurrentScene(sf::RenderWindow *window){
     if(nullptr!=currentScene)
         currentScene->draw(window);
 }
-
-
