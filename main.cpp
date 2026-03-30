@@ -17,7 +17,6 @@
 #include "src/GD_ScenedGameEngine.h"
 #include "src/ACO_GameData.h"
 #include "src/ACO_Button.h"
-#include "src/ACO_MenuScene.h"
 
 #include "src/ACO_ColliderComp.h"
 #include "src/ACO_SnakeColliderComp.h"
@@ -27,6 +26,8 @@
 #include <cstdlib>
 #include <ctime>
 #include <functional>
+#include <sstream>
+#include <iomanip>
 
 class CollisionSystem {
 public:
@@ -85,51 +86,78 @@ private:
     float fuel;
     int score;
     CollisionSystem collisionSystem;
+    
+    // Helper method to position road objects with offset
+    void positionRoadObject(GD_ModularObject* obj, int tileX, int tileY) {
+        obj->setTileXY(tileX, tileY);
+        // Apply road offset: start at (250, 0)
+        // Each tile is 50 pixels, so 250 pixels = 5 tiles offset
+        obj->getSprite()->move({250.0f, 0.0f});
+    }
 
 public:
     GameScene() : GD_Scene("GameScene"), fuel(100.0f), score(0) {}
 
     void onLoad() override {
-        // Road tiles (scrolling background)
-        for (int i = 0; i < 12; i++) {
-            GD_ModularObject* roadTile = new GD_ModularObject("road" + std::to_string(i), "road_asphalt01", 50);
-            roadTile->setTileXY(3, i); // stack vertically
-            addObject(roadTile);
-            roadTiles.push_back(roadTile);
+        addObject(new ACO_Background("bg","0",50,12,5,0,0));
+        addObject(new ACO_Background("bg2","0",50,12,5,550,0));
+        // Road tiles (scrolling background) - 6 lanes: left border (1), middle (4), right border (1)
+        for (int i = 0; i < 6; i++) {
+            for (int j = 0; j < 12; j++) {
+                std::string textureName;
+                if (i == 0) {
+                    textureName = "5";  // Left border texture
+                } else if (i == 5) {
+                    textureName = "7";  // Right border texture
+                } else {
+                    textureName = "6";  // Middle lane texture
+                }
+                
+                GD_ModularObject* roadTile = new GD_ModularObject("road" + std::to_string(i * 12 + j), textureName, 50);
+                positionRoadObject(roadTile, i, j);
+                addObject(roadTile);
+                roadTiles.push_back(roadTile);
+            }
         }
 
         // Player car (atlas key: "car_red")
-        playerCar = new GD_ModularObject("player", "car_red", 50);
-        playerCar->setTileXY(4, 10);
+        playerCar = new GD_ModularObject("player", "54", 50);
+        positionRoadObject(playerCar, 2, 10);  // Start in middle of the 4 middle lanes
         addObject(playerCar);
 
-        // Traffic cars (atlas key: "car_blue")
+        // Traffic cars (atlas key: "car_blue") - spawn only in middle 4 lanes
         for (int i = 0; i < 3; i++) {
-            GD_ModularObject* enemy = new GD_ModularObject("enemy" + std::to_string(i), "car_blue", 50);
-            enemy->setTileXY(i * 2, -1);
+            GD_ModularObject* enemy = new GD_ModularObject("enemy" + std::to_string(i), "32", 50);
+            positionRoadObject(enemy, 1 + (rand() % 4), -1);  // Random lane in middle section (lanes 1-4)
             addObject(enemy);
             trafficCars.push_back(enemy);
         }
 
         // Score text
         addObject(new GD_TextObject("score", "SCORE: 0", 20, 10));
+        // Fuel text
+        addObject(new GD_TextObject("fuel", "FUEL: 100", 20, 40));
     }
 
     void update(sf::Time deltaTime) override {
         // Scroll road tiles downward
         for (auto& tile : roadTiles) {
             tile->setTileXY(tile->getTileX(), tile->getTileY() + 1);
-            if (tile->getTileY() > 12) {
-                tile->setTileXY(tile->getTileX(), -1); // recycle to top
+            if (tile->getTileY() > 11) {
+                tile->setTileXY(tile->getTileX(), 0);
             }
+            // Reapply offset after position update
+            tile->getSprite()->move({250.0f, 0.0f});
         }
 
         // Move traffic cars downward
         for (auto& car : trafficCars) {
             car->setTileXY(car->getTileX(), car->getTileY() + 1);
             if (car->getTileY() > 12) {
-                car->setTileXY(rand() % 6, -1);
+                car->setTileXY(1 + (rand() % 4), 0);  // Respawn in middle lanes only (lanes 1-4)
             }
+            // Reapply offset after position update
+            car->getSprite()->move({250.0f, 0.0f});
         }
 
         // Collision check
@@ -140,11 +168,15 @@ public:
         });
 
         // Fuel & score
-        fuel -= 0.05f;
+        fuel -= 0.2f;
         score++;
 
         GD_TextObject* txt = (GD_TextObject*)findObject("score");
         txt->setText("SCORE: " + std::to_string(score));
+        GD_TextObject* fuelTxt = (GD_TextObject*)findObject("fuel");
+        std::stringstream ss;
+        ss << std::fixed << std::setprecision(1) << fuel;
+        fuelTxt->setText("FUEL: " + ss.str());
     }
 
     void onUnload() override {
@@ -157,10 +189,16 @@ public:
         int y = playerCar->getTileY();
 
         if (keyCode == sf::Keyboard::Scan::Left) {
-            if (x > 0) playerCar->setTileXY(x - 1, y);
+            if (x > 1) {
+                playerCar->setTileXY(x - 1, y);  // Keep within road bounds (avoid left border)
+                playerCar->getSprite()->move({250.0f, 0.0f});  // Reapply offset
+            }
         }
         else if (keyCode == sf::Keyboard::Scan::Right) {
-            if (x < 6) playerCar->setTileXY(x + 1, y);
+            if (x < 4) {
+                playerCar->setTileXY(x + 1, y);  // Keep within road bounds (avoid right border)
+                playerCar->getSprite()->move({250.0f, 0.0f});  // Reapply offset
+            }
         }
         else if (keyCode == sf::Keyboard::Scan::Escape) {
         // Pause the game
@@ -193,7 +231,7 @@ public:
         addObject(new ACO_Background("bg2","5",50,12,1,250,0));
         addObject(new ACO_Background("bg3","6",50,12,4,300,0));
         addObject(new ACO_Background("bg4","7",50,12,1,500,0));
-        addObject(new ACO_Background("bg5","0",50,12,6,550,0));
+        addObject(new ACO_Background("bg5","0",50,12,5,550,0));
         addObject(new GD_TextObject("menu-title","ROAD FIGHTER",50,100));
 
         ACO_Button* playBtn = new ACO_Button("btn-play","PLAY");
