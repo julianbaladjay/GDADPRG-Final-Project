@@ -28,82 +28,315 @@
 #include <ctime>
 #include <functional>
 
-// Menu Engine - integrates with existing GD_BaseEngine architecture
-class MenuEngine : public GD_ScenedGameEngine {
-private:
-    bool showingPauseMenu;
-    bool shouldClose;
-    
+class CollisionSystem {
 public:
-    MenuEngine() : showingPauseMenu(false), shouldClose(false) {}
-    
-    void init() override {
-        GD_ScenedGameEngine::init();
-        
-        // Create main menu scene
-        ACO_MenuScene* mainMenuScene = new ACO_MenuScene("MainMenu");
-        mainMenuScene->setMenuType(ACO_MenuScene::MAIN_MENU);
-        getSceneManager()->registerScene(mainMenuScene);
-        
-        // Create pause menu scene
-        ACO_MenuScene* pauseMenuScene = new ACO_MenuScene("PauseMenu");
-        pauseMenuScene->setMenuType(ACO_MenuScene::PAUSE_MENU);
-        getSceneManager()->registerScene(pauseMenuScene);
-        
-        // Load the main menu
-        getSceneManager()->loadScene("MainMenu");
+    // Check collision between two collider components using bounding boxes
+    bool objectCollisionCheck(ACO_ColliderComp* obj1, ACO_ColliderComp* obj2) {
+        // sf::Rect<float> r1(obj1->getX(), obj1->getY(), obj1->getWidth(), obj1->getHeight());
+        // sf::Rect<float> r2(obj2->getX(), obj2->getY(), obj2->getWidth(), obj2->getHeight());
+
+        sf::Rect<float> r1(
+            {obj1->getX(), obj1->getY()}, 
+            {obj1->getWidth(), obj1->getHeight()}
+        );
+
+        sf::Rect<float> r2({obj2->getX(), obj2->getY()}, 
+        {obj2->getWidth(), obj2->getHeight()});
+
+        std::optional<sf::FloatRect> result = r1.findIntersection(r2);
+
+        return result.has_value();
     }
-    
-    void keyPressTrigger(sf::Keyboard::Scan keyCode) override {
-        // Handle keyboard input for menu navigation
-        GD_Scene* currentScene = getSceneManager()->getCurrentScene();
-        if (currentScene) {
-            ACO_MenuScene* menuScene = dynamic_cast<ACO_MenuScene*>(currentScene);
-            if (menuScene) {
-                menuScene->handleKeyPress(keyCode);
+
+    // Listen for collisions in a scene and trigger callback
+    void listen(GD_Scene* scene,
+                std::function<void(GD_ModularObject*, GD_ModularObject*)> onCollision) {
+        std::vector<GD_ModularObject*> regColObj;
+
+        // Collect all objects with collider components
+        for (GD_GameObject* obj : scene->getAllObjects()) {
+            GD_ModularObject* modObj = dynamic_cast<GD_ModularObject*>(obj);
+            if (!modObj) continue;
+
+            if (modObj->getComponent("ACO_ColliderComp") != nullptr)
+                regColObj.push_back(modObj);
+        }
+
+        // Compare each pair of colliders
+        for (int i = 0; i < regColObj.size(); i++) {
+            ACO_ColliderComp* comp1 = (ACO_ColliderComp*)regColObj[i]->getComponent("ACO_ColliderComp");
+
+            if (i == regColObj.size() - 1) continue;
+            for (int j = i + 1; j < regColObj.size(); j++) {
+                ACO_ColliderComp* comp2 = (ACO_ColliderComp*)regColObj[j]->getComponent("ACO_ColliderComp");
+                if (objectCollisionCheck(comp1, comp2)) {
+                    onCollision(regColObj[i], regColObj[j]);
+                }
             }
         }
-        
-        // Toggle between main menu and pause menu with P key (for demo)
-        if (keyCode == sf::Keyboard::Scan::P) {
-            showingPauseMenu = !showingPauseMenu;
-            if (showingPauseMenu)
-                getSceneManager()->loadScene("PauseMenu");
-            else
-                getSceneManager()->loadScene("MainMenu");
+    }
+};
+
+class GameScene : public GD_Scene {
+private:
+    GD_ModularObject* playerCar;
+    std::vector<GD_ModularObject*> trafficCars;
+    std::vector<GD_ModularObject*> roadTiles;
+    float fuel;
+    int score;
+    CollisionSystem collisionSystem;
+
+public:
+    GameScene() : GD_Scene("GameScene"), fuel(100.0f), score(0) {}
+
+    void onLoad() override {
+        // Road tiles (scrolling background)
+        for (int i = 0; i < 12; i++) {
+            GD_ModularObject* roadTile = new GD_ModularObject("road" + std::to_string(i), "road_asphalt01", 50);
+            roadTile->setTileXY(3, i); // stack vertically
+            addObject(roadTile);
+            roadTiles.push_back(roadTile);
         }
-        
-        // Exit with Escape key
-        if (keyCode == sf::Keyboard::Scan::Escape) {
-            shouldClose = true;
+
+        // Player car (atlas key: "car_red")
+        playerCar = new GD_ModularObject("player", "car_red", 50);
+        playerCar->setTileXY(4, 10);
+        addObject(playerCar);
+
+        // Traffic cars (atlas key: "car_blue")
+        for (int i = 0; i < 3; i++) {
+            GD_ModularObject* enemy = new GD_ModularObject("enemy" + std::to_string(i), "car_blue", 50);
+            enemy->setTileXY(i * 2, -1);
+            addObject(enemy);
+            trafficCars.push_back(enemy);
+        }
+
+        // Score text
+        addObject(new GD_TextObject("score", "SCORE: 0", 20, 10));
+    }
+
+    void update(sf::Time deltaTime) override {
+        // Scroll road tiles downward
+        for (auto& tile : roadTiles) {
+            tile->setTileXY(tile->getTileX(), tile->getTileY() + 1);
+            if (tile->getTileY() > 12) {
+                tile->setTileXY(tile->getTileX(), -1); // recycle to top
+            }
+        }
+
+        // Move traffic cars downward
+        for (auto& car : trafficCars) {
+            car->setTileXY(car->getTileX(), car->getTileY() + 1);
+            if (car->getTileY() > 12) {
+                car->setTileXY(rand() % 6, -1);
+            }
+        }
+
+        // Collision check
+        collisionSystem.listen(this, [&](GD_ModularObject* objA, GD_ModularObject* objB) {
+            if (objA == playerCar || objB == playerCar) {
+                fuel = 0; // crash
+            }
+        });
+
+        // Fuel & score
+        fuel -= 0.05f;
+        score++;
+
+        GD_TextObject* txt = (GD_TextObject*)findObject("score");
+        txt->setText("SCORE: " + std::to_string(score));
+    }
+
+    void onUnload() override {
+        for (GD_GameObject* obj : getAllObjects()) delete obj;
+        removeAllObjects();
+    }
+
+    // Handle keyboard input
+    void keyPressTrigger(sf::Keyboard::Scan keyCode) {
+        int x = playerCar->getTileX();
+        int y = playerCar->getTileY();
+
+        if (keyCode == sf::Keyboard::Scan::Left) {
+            if (x > 0) playerCar->setTileXY(x - 1, y);
+        }
+        else if (keyCode == sf::Keyboard::Scan::Right) {
+            if (x < 6) playerCar->setTileXY(x + 1, y);
+        }
+        else if (keyCode == sf::Keyboard::Scan::P) {
+        // Pause the game
+        GD_SceneManager* sman = GD_SceneManager::createInstance();
+        sman->loadScene("PauseMenu");
+    }
+
+    }
+
+    void keyReleaseTrigger(sf::Keyboard::Scan keyCode) {
+        // Not needed for simple left/right movement
+    }
+};
+
+// Menu Engine - integrates with existing GD_BaseEngine architecture
+class MenuScene : public GD_Scene {
+private:
+    int selectedIndex;
+    std::vector<ACO_Button*> buttons;
+
+public:
+    MenuScene() : GD_Scene("MenuScene"), selectedIndex(0) {}
+
+    void onLoad() override {
+        addObject(new ACO_Background("bg","RoadTexture",50,12,6,0,0));
+        addObject(new GD_TextObject("menu-title","ROAD FIGHTER",50,100));
+
+        ACO_Button* playBtn = new ACO_Button("btn-play","PLAY");
+        playBtn->setPosition(300, 200);
+        playBtn->setSize(200, 80);
+        playBtn->toggleSelected();
+        buttons.push_back(playBtn);
+        addObject(playBtn);
+
+        ACO_Button* quitBtn = new ACO_Button("btn-quit","QUIT");
+        quitBtn->setPosition(300, 300);
+        quitBtn->setSize(200, 80);
+        buttons.push_back(quitBtn);
+        addObject(quitBtn);
+    }
+
+    void onUnload() override {
+        for (GD_GameObject* obj : getAllObjects())
+            delete obj;
+        removeAllObjects();
+    }
+
+    void keyPressTrigger(sf::Keyboard::Scan keyCode){
+        if (keyCode == sf::Keyboard::Scan::Up || keyCode == sf::Keyboard::Scan::Down) {
+            buttons[selectedIndex]->toggleSelected();
+            selectedIndex = (selectedIndex + 1) % buttons.size();
+            buttons[selectedIndex]->toggleSelected();
+        }
+        else if (keyCode == sf::Keyboard::Scan::Enter) {
+            if (buttons[selectedIndex]->getName() == "btn-play") {
+                GD_SceneManager::createInstance()->loadScene("GameScene");
+            }
+            else if (buttons[selectedIndex]->getName() == "btn-quit") {
+                // Quit logic handled by engine
+            }
         }
     }
-    
-    bool getShouldClose() const { return shouldClose; }
+
+    void keyReleaseTrigger(sf::Keyboard::Scan){}
 };
+
+class PauseMenuScene : public GD_Scene {
+private:
+    int selectedIndex;
+    std::vector<ACO_Button*> buttons;
+
+public:
+    PauseMenuScene() : GD_Scene("PauseMenu"), selectedIndex(0) {}
+
+    void onLoad() override {
+        addObject(new GD_TextObject("pause-title","PAUSED",50,100));
+
+        ACO_Button* resumeBtn = new ACO_Button("btn-resume","RESUME");
+        resumeBtn->setPosition(300, 200);
+        resumeBtn->setSize(200, 80);
+        resumeBtn->toggleSelected();
+        buttons.push_back(resumeBtn);
+        addObject(resumeBtn);
+
+        ACO_Button* menuBtn = new ACO_Button("btn-menu","MAIN MENU");
+        menuBtn->setPosition(300, 300);
+        menuBtn->setSize(200, 80);
+        buttons.push_back(menuBtn);
+        addObject(menuBtn);
+
+        ACO_Button* quitBtn = new ACO_Button("btn-quit","QUIT");
+        quitBtn->setPosition(300, 400);
+        quitBtn->setSize(200, 80);
+        buttons.push_back(quitBtn);
+        addObject(quitBtn);
+    }
+
+    void onUnload() override {
+        for (GD_GameObject* obj : getAllObjects())
+            delete obj;
+        removeAllObjects();
+    }
+
+    void keyPressTrigger(sf::Keyboard::Scan keyCode){
+        if (keyCode == sf::Keyboard::Scan::Up || keyCode == sf::Keyboard::Scan::Down) {
+            buttons[selectedIndex]->toggleSelected();
+            selectedIndex = (selectedIndex + 1) % buttons.size();
+            buttons[selectedIndex]->toggleSelected();
+        }
+        else if (keyCode == sf::Keyboard::Scan::Enter) {
+            if (buttons[selectedIndex]->getName() == "btn-resume") {
+                GD_SceneManager::createInstance()->loadScene("GameScene");
+            }
+            else if (buttons[selectedIndex]->getName() == "btn-menu") {
+                GD_SceneManager::createInstance()->loadScene("MenuScene");
+            }
+            else if (buttons[selectedIndex]->getName() == "btn-quit") {
+                // Quit logic handled by engine
+            }
+        }
+    }
+
+    void keyReleaseTrigger(sf::Keyboard::Scan){}
+};
+
+class Game: public GD_ScenedGameEngine {
+public:
+    void init() override {
+        GD_ScenedGameEngine::init();
+        GD_SceneManager* sman = getSceneManager();
+
+        // Register scenes
+        sman->registerScene(new MenuScene());
+        sman->registerScene(new GameScene());       // your gameplay scene
+        sman->registerScene(new PauseMenuScene());
+
+        // Start at menu
+        sman->loadScene("MenuScene");
+    }
+
+    void keyPressTrigger(sf::Keyboard::Scan keyCode) override {
+        GD_SceneManager* sman = getSceneManager();
+        if (auto menu = dynamic_cast<MenuScene*>(sman->getCurrentScene()))
+            menu->keyPressTrigger(keyCode);
+        if (auto game = dynamic_cast<GameScene*>(sman->getCurrentScene()))
+            game->keyPressTrigger(keyCode);
+        if (auto pause = dynamic_cast<PauseMenuScene*>(sman->getCurrentScene()))
+            pause->keyPressTrigger(keyCode);
+    }
+
+    void keyReleaseTrigger(sf::Keyboard::Scan keyCode) override {
+        GD_SceneManager* sman = getSceneManager();
+        if (auto menu = dynamic_cast<MenuScene*>(sman->getCurrentScene()))
+            menu->keyReleaseTrigger(keyCode);
+        if (auto game = dynamic_cast<GameScene*>(sman->getCurrentScene()))
+            game->keyReleaseTrigger(keyCode);
+        if (auto pause = dynamic_cast<PauseMenuScene*>(sman->getCurrentScene()))
+            pause->keyReleaseTrigger(keyCode);
+    }
+
+    ~Game() {
+        GD_GameResource* resources = GD_GameResource::createInstance();
+        delete resources;
+        ACO_GameData* gameData = ACO_GameData::createInstance();
+        delete gameData;
+    }
+};
+
 int main()
 {
-    MenuEngine engine;
-    engine.run("Menu Prototype", 800, 600);
+    //MenuEngine engine;
+    // MenuScene menu;
+    //engine.run("Menu Prototype", 800, 600);
+    // menu.run("Menu Prototype", 800, 600);
+    Game game;
+    game.run("Road Fighter Clone", 800, 600);
     return 0;
 }
-
-/*int main()
-{
-    sf::RenderWindow window(sf::VideoMode({200, 200}), "SFML works!");
-    sf::CircleShape shape(100.f);
-    shape.setFillColor(sf::Color::Green);
-
-    while (window.isOpen())
-    {
-        while (const std::optional event = window.pollEvent())
-        {
-            if (event->is<sf::Event::Closed>())
-                window.close();
-        }
-
-        window.clear();
-        window.draw(shape);
-        window.display();
-    }
-}*/

@@ -16,4 +16,6 @@ class ACO_GameCharFactory{
 	    static ACO_SnakeHead* makeSnakeHead(GD_ModularObject* aim1, 
             GD_ModularObject* aim2, int startX, int startY, float tileSize);
         static ACO_SnakeBody* makeSnakeBody(ACO_SnakeHead* snakeHead, float tileSize);
+		static GD_ModularObject* makePlayerCar(std::string objName, float tileSize);
+		static GD_ModularObject* makeTrafficCar(std::string objName, float tileSize);
 };
