@@ -13,6 +13,7 @@ class GD_SceneManager{
 	    std::string getPreviousSceneName();
 	    void updateCurrentScene(sf::Time deltaTime);
 	    void drawCurrentScene(sf::RenderWindow *window);
+	    GD_Scene* findScene(std::string name);
 	    ~GD_SceneManager();
     private:
         static GD_SceneManager* myInstance;
@@ -20,5 +21,4 @@ class GD_SceneManager{
         GD_Scene* currentScene;
         std::string previousSceneName;
         GD_SceneManager();
-        GD_Scene* findScene(std::string name);
 };

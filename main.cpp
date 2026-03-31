@@ -20,6 +20,7 @@
 
 #include "src/ACO_ColliderComp.h"
 #include "src/ACO_SnakeColliderComp.h"
+#include "src/ACO_GameCharFactory.h"
 
 #include <iostream>
 #include <vector>
@@ -28,6 +29,11 @@
 #include <functional>
 #include <sstream>
 #include <iomanip>
+
+// Forward declaration for GameOverScene
+class GameOverScene;
+// Static variable to store final score for GameOverScene
+static int g_finalScore = 0;
 
 class CollisionSystem {
 public:
@@ -98,7 +104,20 @@ private:
 public:
     GameScene() : GD_Scene("GameScene"), fuel(100.0f), score(0) {}
 
+    int getScore() const {
+        return score;
+    }
+
     void onLoad() override {
+        // Reset game state for fresh start
+        fuel = 100.0f;
+        score = 0;
+        
+        // Clear existing objects and vectors
+        removeAllObjects();
+        roadTiles.clear();
+        trafficCars.clear();
+        
         addObject(new ACO_Background("bg","0",50,12,5,0,0));
         addObject(new ACO_Background("bg2","0",50,12,5,550,0));
         // Road tiles (scrolling background) - 6 lanes: left border (1), middle (4), right border (1)
@@ -121,13 +140,13 @@ public:
         }
 
         // Player car (atlas key: "car_red")
-        playerCar = new GD_ModularObject("player", "54", 50);
+        playerCar = ACO_GameCharFactory::makePlayerCar("player", 50);
         positionRoadObject(playerCar, 2, 10);  // Start in middle of the 4 middle lanes
         addObject(playerCar);
 
         // Traffic cars (atlas key: "car_blue") - spawn only in middle 4 lanes
         for (int i = 0; i < 3; i++) {
-            GD_ModularObject* enemy = new GD_ModularObject("enemy" + std::to_string(i), "32", 50);
+            GD_ModularObject* enemy = ACO_GameCharFactory::makeTrafficCar("enemy" + std::to_string(i), 50);
             positionRoadObject(enemy, 1 + (rand() % 4), -1);  // Random lane in middle section (lanes 1-4)
             addObject(enemy);
             trafficCars.push_back(enemy);
@@ -160,12 +179,27 @@ public:
             car->getSprite()->move({250.0f, 0.0f});
         }
 
-        // Collision check
-        collisionSystem.listen(this, [&](GD_ModularObject* objA, GD_ModularObject* objB) {
-            if (objA == playerCar || objB == playerCar) {
-                fuel = 0; // crash
-            }
-        });
+        // Collision check - only if game is still active
+        if (fuel > 0) {
+            collisionSystem.listen(this, [&](GD_ModularObject* objA, GD_ModularObject* objB) {
+                if (objA == playerCar || objB == playerCar) {
+                    fuel = 0; // Set fuel to 0 to trigger game over
+                    std::cout << "COLLISION DETECTED! Game Over!" << std::endl;
+                    g_finalScore = score;
+                }
+            });
+        }
+
+        // Check if fuel is depleted (game over) - handle scene transition
+        if (fuel <= 0) {
+            std::cout << "GAME OVER!" << std::endl;
+            g_finalScore = score;
+            
+            // Use the existing scene manager instead of creating a new one
+            GD_SceneManager* sman = GD_SceneManager::createInstance();
+            sman->loadScene("GameOver");
+            return;
+        }
 
         // Fuel & score
         fuel -= 0.2f;
@@ -388,6 +422,80 @@ public:
     void keyReleaseTrigger(sf::Keyboard::Scan){}
 };
 
+class GameOverScene : public GD_Scene {
+private:
+    int selectedIndex;
+    std::vector<ACO_Button*> buttons;
+    int finalScore;
+
+public:
+    GameOverScene() : GD_Scene("GameOver"), selectedIndex(0), finalScore(0) {}
+
+    void onLoad() override {
+        // Clear buttons vector and reset selection
+        buttons.clear();
+        selectedIndex = 0;
+        
+        addObject(new ACO_Background("bg","0",50,12,5,0,0));
+        addObject(new ACO_Background("bg2","5",50,12,1,250,0));
+        addObject(new ACO_Background("bg3","6",50,12,4,300,0));
+        addObject(new ACO_Background("bg4","7",50,12,1,500,0));
+        addObject(new ACO_Background("bg5","0",50,12,6,550,0));
+        addObject(new GD_TextObject("gameover-title","GAME OVER",50,100));
+        
+        // Display final score from static variable
+        GD_TextObject* scoreText = new GD_TextObject("final-score","FINAL SCORE: " + std::to_string(g_finalScore), 50, 150);
+        addObject(scoreText);
+
+        ACO_Button* restartBtn = new ACO_Button("btn-restart","RESTART");
+        restartBtn->setPosition(300, 250);
+        restartBtn->setSize(200, 80);
+        restartBtn->toggleSelected();
+        buttons.push_back(restartBtn);
+        addObject(restartBtn);
+
+        ACO_Button* menuBtn = new ACO_Button("btn-menu","MAIN MENU");
+        menuBtn->setPosition(300, 350);
+        menuBtn->setSize(200, 80);
+        buttons.push_back(menuBtn);
+        addObject(menuBtn);
+
+        ACO_Button* quitBtn = new ACO_Button("btn-quit","QUIT");
+        quitBtn->setPosition(300, 450);
+        quitBtn->setSize(200, 80);
+        buttons.push_back(quitBtn);
+        addObject(quitBtn);
+    }
+
+    void onUnload() override {
+        buttons.clear();
+        removeAllObjects();
+    }
+
+    void keyPressTrigger(sf::Keyboard::Scan keyCode){
+        if (keyCode == sf::Keyboard::Scan::Up || keyCode == sf::Keyboard::Scan::Down) {
+            buttons[selectedIndex]->toggleSelected();
+            selectedIndex = (selectedIndex + 1) % buttons.size();
+            buttons[selectedIndex]->toggleSelected();
+        }
+        else if (keyCode == sf::Keyboard::Scan::Enter) {
+            if (buttons[selectedIndex]->getName() == "btn-restart") {
+                GD_SceneManager* sman = GD_SceneManager::createInstance();
+                sman->loadScene("GameScene");
+            }
+            else if (buttons[selectedIndex]->getName() == "btn-menu") {
+                GD_SceneManager* sman = GD_SceneManager::createInstance();
+                sman->loadScene("MenuScene");
+            }
+            else if (buttons[selectedIndex]->getName() == "btn-quit") {
+                exit(0);
+            }
+        }
+    }
+
+    void keyReleaseTrigger(sf::Keyboard::Scan){}
+};
+
 class Game: public GD_ScenedGameEngine {
 public:
     void init() override {
@@ -399,6 +507,7 @@ public:
         sman->registerScene(new GameScene());
         sman->registerScene(new ControlsScene());
         sman->registerScene(new PauseMenuScene());
+        sman->registerScene(new GameOverScene());
 
         // Start at menu
         sman->loadScene("MenuScene");
@@ -414,6 +523,8 @@ public:
             controls->keyPressTrigger(keyCode);
         if (auto pause = dynamic_cast<PauseMenuScene*>(sman->getCurrentScene()))
             pause->keyPressTrigger(keyCode);
+        if (auto gameover = dynamic_cast<GameOverScene*>(sman->getCurrentScene()))
+            gameover->keyPressTrigger(keyCode);
     }
 
     void keyReleaseTrigger(sf::Keyboard::Scan keyCode) override {
@@ -426,6 +537,8 @@ public:
             controls->keyReleaseTrigger(keyCode);
         if (auto pause = dynamic_cast<PauseMenuScene*>(sman->getCurrentScene()))
             pause->keyReleaseTrigger(keyCode);
+        if (auto gameover = dynamic_cast<GameOverScene*>(sman->getCurrentScene()))
+            gameover->keyReleaseTrigger(keyCode);
     }
 
     ~Game() {

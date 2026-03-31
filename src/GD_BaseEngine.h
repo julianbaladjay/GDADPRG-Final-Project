@@ -5,7 +5,7 @@
 class GD_BaseEngine{
     private:
         sf::RenderWindow window;
-        const sf::Time TimePerFrame = sf::seconds(4.0f / 60.0f);
+        const sf::Time TimePerFrame = sf::seconds(5.0f / 60.0f);
     public:
         virtual void init() = 0;
         virtual void update(sf::Time deltaTime) = 0;
