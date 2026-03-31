@@ -89,9 +89,12 @@ private:
     GD_ModularObject* playerCar;
     std::vector<GD_ModularObject*> trafficCars;
     std::vector<GD_ModularObject*> roadTiles;
+    std::vector<GD_ModularObject*> trafficCarPool;
+    std::vector<GD_ModularObject*> activeTrafficCars;
     float fuel;
     int score;
     CollisionSystem collisionSystem;
+    const int TRAFFIC_CAR_POOL_SIZE = 10;
     
     // Helper method to position road objects with offset
     void positionRoadObject(GD_ModularObject* obj, int tileX, int tileY) {
@@ -117,6 +120,15 @@ public:
         removeAllObjects();
         roadTiles.clear();
         trafficCars.clear();
+        activeTrafficCars.clear();
+        
+        // Initialize traffic car pool if not already done
+        if (trafficCarPool.empty()) {
+            for (int i = 0; i < TRAFFIC_CAR_POOL_SIZE; i++) {
+                GD_ModularObject* pooledCar = ACO_GameCharFactory::makeTrafficCar("pooled_traffic_" + std::to_string(i), 50);
+                trafficCarPool.push_back(pooledCar);
+            }
+        }
         
         addObject(new ACO_Background("bg","0",50,12,5,0,0));
         addObject(new ACO_Background("bg2","0",50,12,5,550,0));
@@ -146,10 +158,13 @@ public:
 
         // Traffic cars (atlas key: "car_blue") - spawn only in middle 4 lanes
         for (int i = 0; i < 3; i++) {
-            GD_ModularObject* enemy = ACO_GameCharFactory::makeTrafficCar("enemy" + std::to_string(i), 50);
-            positionRoadObject(enemy, 1 + (rand() % 4), -1);  // Random lane in middle section (lanes 1-4)
-            addObject(enemy);
-            trafficCars.push_back(enemy);
+            if (!trafficCarPool.empty()) {
+                GD_ModularObject* enemy = trafficCarPool.back();
+                trafficCarPool.pop_back();
+                positionRoadObject(enemy, 1 + (rand() % 4), -1);  // Random lane in middle section (lanes 1-4)
+                addObject(enemy);
+                activeTrafficCars.push_back(enemy);
+            }
         }
 
         // Score text
@@ -169,23 +184,50 @@ public:
             tile->getSprite()->move({250.0f, 0.0f});
         }
 
-        // Move traffic cars downward
-        for (auto& car : trafficCars) {
+        // Move traffic cars downward using object pooling
+        for (auto it = activeTrafficCars.begin(); it != activeTrafficCars.end(); ) {
+            GD_ModularObject* car = *it;
             car->setTileXY(car->getTileX(), car->getTileY() + 1);
+            
             if (car->getTileY() > 12) {
-                car->setTileXY(1 + (rand() % 4), 0);  // Respawn in middle lanes only (lanes 1-4)
+                // Return car to pool instead of respawning
+                removeObject(car->getName());
+                trafficCarPool.push_back(car);
+                it = activeTrafficCars.erase(it);
+                
+                // Spawn new car from pool if available
+                if (!trafficCarPool.empty()) {
+                    GD_ModularObject* newCar = trafficCarPool.back();
+                    trafficCarPool.pop_back();
+                    positionRoadObject(newCar, 1 + (rand() % 4), 0);
+                    addObject(newCar);
+                    activeTrafficCars.push_back(newCar);
+                }
             }
-            // Reapply offset after position update
-            car->getSprite()->move({250.0f, 0.0f});
+            else {
+                // Reapply offset after position update
+                car->getSprite()->move({250.0f, 0.0f});
+                ++it;
+            }
         }
 
         // Collision check - only if game is still active
         if (fuel > 0) {
             collisionSystem.listen(this, [&](GD_ModularObject* objA, GD_ModularObject* objB) {
                 if (objA == playerCar || objB == playerCar) {
-                    fuel = 0; // Set fuel to 0 to trigger game over
-                    std::cout << "COLLISION DETECTED! Game Over!" << std::endl;
-                    g_finalScore = score;
+                    // Check if the other object is a traffic car
+                    bool isTrafficCar = false;
+                    for (auto* trafficCar : activeTrafficCars) {
+                        if (objA == trafficCar || objB == trafficCar) {
+                            isTrafficCar = true;
+                            break;
+                        }
+                    }
+                    if (isTrafficCar) {
+                        fuel = 0; // Set fuel to 0 to trigger game over
+                        std::cout << "COLLISION DETECTED! Game Over!" << std::endl;
+                        g_finalScore = score;
+                    }
                 }
             });
         }
@@ -214,6 +256,13 @@ public:
     }
 
     void onUnload() override {
+        // Remove only active traffic cars from scene
+        for (auto* car : activeTrafficCars) {
+            removeObject(car->getName());
+        }
+        activeTrafficCars.clear();
+        
+        // Keep the pool for next game session
         removeAllObjects();
     }
 
