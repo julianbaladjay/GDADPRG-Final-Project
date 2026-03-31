@@ -24,7 +24,6 @@ C:\WinLibs_MinGW\bin\g++ -Wall main.cpp -o Main.exe ^
     src/GD_SceneManager.cpp ^
     src/GD_TextObject.cpp ^
     src/GD_Trn.cpp ^
-    src/ACO_MenuScene.cpp ^
     -LC:\SFML_3.0.2_MinGW\lib ^
     -DSFML_STATIC ^
     -lsfml-graphics-s -lsfml-window-s -lsfml-system-s ^
