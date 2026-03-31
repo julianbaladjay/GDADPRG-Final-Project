@@ -222,8 +222,7 @@ public:
                         }
                     }
                     if (isTrafficCar) {
-                        fuel = 0; // Set fuel to 0 to trigger game over
-                        std::cout << "COLLISION DETECTED! Game Over!" << std::endl;
+                        fuel -= 10.0f; // Decrease fuel on collision
                         g_finalScore = score;
                     }
                 }
@@ -232,7 +231,6 @@ public:
 
         // Check if fuel is depleted (game over) - handle scene transition
         if (fuel <= 0) {
-            std::cout << "GAME OVER!" << std::endl;
             g_finalScore = score;
             
             // Use the existing scene manager instead of creating a new one
