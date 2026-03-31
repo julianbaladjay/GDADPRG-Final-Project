@@ -87,7 +87,6 @@ public:
 class GameScene : public GD_Scene {
 private:
     GD_ModularObject* playerCar;
-    std::vector<GD_ModularObject*> trafficCars;
     std::vector<GD_ModularObject*> roadTiles;
     std::vector<GD_ModularObject*> trafficCarPool;
     std::vector<GD_ModularObject*> activeTrafficCars;
@@ -119,7 +118,6 @@ public:
         // Clear existing objects and vectors
         removeAllObjects();
         roadTiles.clear();
-        trafficCars.clear();
         activeTrafficCars.clear();
         
         // Initialize traffic car pool if not already done
