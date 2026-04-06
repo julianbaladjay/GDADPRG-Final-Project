@@ -253,6 +253,8 @@ public:
                     if ((objA->getName() == "fuel_powerup_obj") || (objB->getName() == "fuel_powerup_obj")) {
                         fuel = std::min(fuel + 10.0f, 100.0f);
 
+                        score += 100;
+
                         GD_TextObject* fuelTxt = (GD_TextObject*)findObject("fuel");
                         std::stringstream ss;
                         ss << std::fixed << std::setprecision(1) << fuel;
@@ -275,6 +277,15 @@ public:
             sman->loadScene("GameOver");
             return;
         }
+
+        // --- NEW: Win condition ---
+        if (score >= 20000) {
+            g_finalScore = score;
+            GD_SceneManager* sman = GD_SceneManager::createInstance();
+            sman->loadScene("WinScene");   // You’ll need to create this scene
+            return;
+        }
+
 
         // Fuel & score
         fuel -= 0.2f;
@@ -611,6 +622,28 @@ public:
     void keyReleaseTrigger(sf::Keyboard::Scan){}
 };
 
+class WinScene : public GD_Scene {
+public:
+    WinScene() : GD_Scene("WinScene") {}
+
+    void onLoad() override {
+        addObject(new GD_TextObject("winText", "YOU WIN!", 200, 200));
+        addObject(new GD_TextObject("finalScore", "FINAL SCORE: " + std::to_string(g_finalScore), 200, 250));
+    }
+
+    void onUnload() override {
+        // Nothing special to save for win scene
+        removeAllObjects();
+    }
+
+    void keyPressTrigger(sf::Keyboard::Scan keyCode){
+        if (keyCode == sf::Keyboard::Scan::Enter) {
+            GD_SceneManager* sman = GD_SceneManager::createInstance();
+            sman->loadScene("MainMenu");
+        }
+    }
+};
+
 class Game: public GD_ScenedGameEngine {
 public:
     void init() override {
@@ -623,6 +656,7 @@ public:
         sman->registerScene(new ControlsScene());
         sman->registerScene(new PauseMenuScene());
         sman->registerScene(new GameOverScene());
+        sman->registerScene(new WinScene());
 
         // Start at menu
         sman->loadScene("MenuScene");
