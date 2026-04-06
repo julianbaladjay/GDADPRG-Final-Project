@@ -7,10 +7,6 @@
 #include "src/GD_TextObject.h"
 
 #include "src/GD_2DBlockObject.h"
-#include "src/GD_Trn.h"
-#include "src/ACO_SnakeHead.h"
-#include "src/ACO_SnakeBody.h"
-#include "src/ACO_GameCharFactory.h"
 
 #include "src/GD_SceneManager.h"
 #include "src/GD_Scene.h"
@@ -19,7 +15,6 @@
 #include "src/ACO_Button.h"
 
 #include "src/ACO_ColliderComp.h"
-#include "src/ACO_SnakeColliderComp.h"
 #include "src/ACO_GameCharFactory.h"
 
 #include <iostream>
@@ -39,8 +34,6 @@ class CollisionSystem {
 public:
     // Check collision between two collider components using bounding boxes
     bool objectCollisionCheck(ACO_ColliderComp* obj1, ACO_ColliderComp* obj2) {
-        // sf::Rect<float> r1(obj1->getX(), obj1->getY(), obj1->getWidth(), obj1->getHeight());
-        // sf::Rect<float> r2(obj2->getX(), obj2->getY(), obj2->getWidth(), obj2->getHeight());
 
         sf::Rect<float> r1(
             {obj1->getX(), obj1->getY()}, 
@@ -110,65 +103,77 @@ public:
         return score;
     }
 
-    void onLoad() override {
-        // Reset game state for fresh start
-        fuel = 100.0f;
-        score = 0;
-        
-        // Clear existing objects and vectors
-        removeAllObjects();
-        roadTiles.clear();
-        activeTrafficCars.clear();
-        
-        // Initialize traffic car pool if not already done
-        if (trafficCarPool.empty()) {
-            for (int i = 0; i < TRAFFIC_CAR_POOL_SIZE; i++) {
-                GD_ModularObject* pooledCar = ACO_GameCharFactory::makeTrafficCar("pooled_traffic_" + std::to_string(i), 50);
-                trafficCarPool.push_back(pooledCar);
+        void onLoad() override {
+        ACO_GameData* gameData = ACO_GameData::createInstance();
+        auto snapshot = gameData->getObjSnapshot();
+
+        if (!snapshot.empty()) {
+            // Restore previous objects
+            for (GD_GameObject* obj : snapshot) {
+                addObject(obj);
+            }
+            gameData->clearObjSnapshot();
+
+            // Restore values
+            score = gameData->getScore();
+            fuel  = gameData->getFuel();
+
+            // Update UI text immediately
+            if (auto txt = dynamic_cast<GD_TextObject*>(findObject("score"))) {
+                txt->setText("SCORE: " + std::to_string(score));
+            }
+            if (auto fuelTxt = dynamic_cast<GD_TextObject*>(findObject("fuel"))) {
+                std::stringstream ss;
+                ss << std::fixed << std::setprecision(1) << fuel;
+                fuelTxt->setText("FUEL: " + ss.str());
             }
         }
-        
-        addObject(new ACO_Background("bg","0",50,12,5,0,0));
-        addObject(new ACO_Background("bg2","0",50,12,5,550,0));
-        // Road tiles (scrolling background) - 6 lanes: left border (1), middle (4), right border (1)
-        for (int i = 0; i < 6; i++) {
-            for (int j = 0; j < 12; j++) {
-                std::string textureName;
-                if (i == 0) {
-                    textureName = "5";  // Left border texture
-                } else if (i == 5) {
-                    textureName = "7";  // Right border texture
-                } else {
-                    textureName = "6";  // Middle lane texture
+        else {
+            // Fresh start logic
+            fuel = 100.0f;
+            score = 0;
+
+            removeAllObjects();
+            roadTiles.clear();
+            activeTrafficCars.clear();
+
+            if (trafficCarPool.empty()) {
+                for (int i = 0; i < TRAFFIC_CAR_POOL_SIZE; i++) {
+                    GD_ModularObject* pooledCar = ACO_GameCharFactory::makeTrafficCar("pooled_traffic_" + std::to_string(i), 50);
+                    trafficCarPool.push_back(pooledCar);
                 }
-                
-                GD_ModularObject* roadTile = new GD_ModularObject("road" + std::to_string(i * 12 + j), textureName, 50);
-                positionRoadObject(roadTile, i, j);
-                addObject(roadTile);
-                roadTiles.push_back(roadTile);
             }
-        }
 
-        // Player car (atlas key: "car_red")
-        playerCar = ACO_GameCharFactory::makePlayerCar("player", 50);
-        positionRoadObject(playerCar, 2, 10);  // Start in middle of the 4 middle lanes
-        addObject(playerCar);
+            addObject(new ACO_Background("bg","0",50,12,5,0,0));
+            addObject(new ACO_Background("bg2","0",50,12,5,550,0));
 
-        // Traffic cars (atlas key: "car_blue") - spawn only in middle 4 lanes
-        for (int i = 0; i < 3; i++) {
-            if (!trafficCarPool.empty()) {
-                GD_ModularObject* enemy = trafficCarPool.back();
-                trafficCarPool.pop_back();
-                positionRoadObject(enemy, 1 + (rand() % 4), -1);  // Random lane in middle section (lanes 1-4)
-                addObject(enemy);
-                activeTrafficCars.push_back(enemy);
+            for (int i = 0; i < 6; i++) {
+                for (int j = 0; j < 12; j++) {
+                    std::string textureName = (i == 0) ? "5" : (i == 5) ? "7" : "6";
+                    GD_ModularObject* roadTile = new GD_ModularObject("road" + std::to_string(i * 12 + j), textureName, 50);
+                    positionRoadObject(roadTile, i, j);
+                    addObject(roadTile);
+                    roadTiles.push_back(roadTile);
+                }
             }
-        }
 
-        // Score text
-        addObject(new GD_TextObject("score", "SCORE: 0", 20, 10));
-        // Fuel text
-        addObject(new GD_TextObject("fuel", "FUEL: 100", 20, 40));
+            playerCar = ACO_GameCharFactory::makePlayerCar("player", 50);
+            positionRoadObject(playerCar, 2, 10);
+            addObject(playerCar);
+
+            for (int i = 0; i < 3; i++) {
+                if (!trafficCarPool.empty()) {
+                    GD_ModularObject* enemy = trafficCarPool.back();
+                    trafficCarPool.pop_back();
+                    positionRoadObject(enemy, 1 + (rand() % 4), -1);
+                    addObject(enemy);
+                    activeTrafficCars.push_back(enemy);
+                }
+            }
+
+            addObject(new GD_TextObject("score", "SCORE: 0", 20, 10));
+            addObject(new GD_TextObject("fuel", "FUEL: 100", 20, 40));
+        }
     }
 
     void update(sf::Time deltaTime) override {
@@ -251,15 +256,17 @@ public:
         fuelTxt->setText("FUEL: " + ss.str());
     }
 
-    void onUnload() override {
-        // Remove only active traffic cars from scene
-        for (auto* car : activeTrafficCars) {
-            removeObject(car->getName());
-        }
-        activeTrafficCars.clear();
-        
-        // Keep the pool for next game session
+
+    void onUnload() override 
+    {
+        ACO_GameData* gameData = ACO_GameData::createInstance();
+        for (GD_GameObject* obj : getAllObjects())
+            gameData->addObjSnapshot(obj);
         removeAllObjects();
+
+        gameData->setScore(score);
+        gameData->setSpeed(1.0f); // or whatever speed you use
+        gameData->setFuel(fuel);  // you may need to add fuel tracking
     }
 
     // Handle keyboard input
@@ -339,11 +346,19 @@ public:
     }
 
     void keyPressTrigger(sf::Keyboard::Scan keyCode){
-        if (keyCode == sf::Keyboard::Scan::Up || keyCode == sf::Keyboard::Scan::Down) {
+
+        if (keyCode == sf::Keyboard::Scan::Up) {
+            buttons[selectedIndex]->toggleSelected();
+            selectedIndex = (selectedIndex - 1) % buttons.size();
+            buttons[selectedIndex]->toggleSelected();
+        }
+
+        else if (keyCode == sf::Keyboard::Scan::Down) {
             buttons[selectedIndex]->toggleSelected();
             selectedIndex = (selectedIndex + 1) % buttons.size();
             buttons[selectedIndex]->toggleSelected();
         }
+
         else if (keyCode == sf::Keyboard::Scan::Enter) {
             if (buttons[selectedIndex]->getName() == "btn-play") {
                 GD_SceneManager* sman = GD_SceneManager::createInstance();
@@ -444,11 +459,19 @@ public:
     }
 
     void keyPressTrigger(sf::Keyboard::Scan keyCode){
-        if (keyCode == sf::Keyboard::Scan::Up || keyCode == sf::Keyboard::Scan::Down) {
+
+        if (keyCode == sf::Keyboard::Scan::Up) {
+            buttons[selectedIndex]->toggleSelected();
+            selectedIndex = (selectedIndex - 1) % buttons.size();
+            buttons[selectedIndex]->toggleSelected();
+        }
+
+        else if (keyCode == sf::Keyboard::Scan::Down) {
             buttons[selectedIndex]->toggleSelected();
             selectedIndex = (selectedIndex + 1) % buttons.size();
             buttons[selectedIndex]->toggleSelected();
         }
+
         else if (keyCode == sf::Keyboard::Scan::Enter) {
             if (buttons[selectedIndex]->getName() == "btn-resume") {
                 GD_SceneManager* sman = GD_SceneManager::createInstance();
@@ -518,18 +541,33 @@ public:
     }
 
     void keyPressTrigger(sf::Keyboard::Scan keyCode){
-        if (keyCode == sf::Keyboard::Scan::Up || keyCode == sf::Keyboard::Scan::Down) {
+
+        if (keyCode == sf::Keyboard::Scan::Up) {
+            buttons[selectedIndex]->toggleSelected();
+            selectedIndex = (selectedIndex - 1) % buttons.size();
+            buttons[selectedIndex]->toggleSelected();
+        }
+
+        else if (keyCode == sf::Keyboard::Scan::Down) {
             buttons[selectedIndex]->toggleSelected();
             selectedIndex = (selectedIndex + 1) % buttons.size();
             buttons[selectedIndex]->toggleSelected();
         }
+
         else if (keyCode == sf::Keyboard::Scan::Enter) {
+            GD_SceneManager* sman = GD_SceneManager::createInstance();
+            ACO_GameData* gameData = ACO_GameData::createInstance();
+
             if (buttons[selectedIndex]->getName() == "btn-restart") {
-                GD_SceneManager* sman = GD_SceneManager::createInstance();
+                //GD_SceneManager* sman = GD_SceneManager::createInstance();
+                gameData->clearObjSnapshot();
+                gameData->setScore(0);
+                gameData->setFuel(100.0f);
                 sman->loadScene("GameScene");
             }
             else if (buttons[selectedIndex]->getName() == "btn-menu") {
-                GD_SceneManager* sman = GD_SceneManager::createInstance();
+                //GD_SceneManager* sman = GD_SceneManager::createInstance();
+                gameData->clearObjSnapshot();
                 sman->loadScene("MenuScene");
             }
             else if (buttons[selectedIndex]->getName() == "btn-quit") {
@@ -596,10 +634,6 @@ public:
 
 int main()
 {
-    //MenuEngine engine;
-    // MenuScene menu;
-    //engine.run("Menu Prototype", 800, 600);
-    // menu.run("Menu Prototype", 800, 600);
     Game game;
     game.run("Road Fighter Clone", 800, 600);
     return 0;

@@ -5,13 +5,8 @@ C:\WinLibs_MinGW\bin\g++ -Wall main.cpp -o Main.exe ^
     src/ACO_Background.cpp ^
     src/ACO_Button.cpp ^
     src/ACO_ColliderComp.cpp ^
-    src/ACO_EnemyAIComp.cpp ^
     src/ACO_GameCharFactory.cpp ^
     src/ACO_GameData.cpp ^
-    src/ACO_SnakeBody.cpp ^
-    src/ACO_SnakeColliderComp.cpp ^
-    src/ACO_SnakeHead.cpp ^
-    src/ACO_SnakePool.cpp ^
     src/GD_2DBlockObject.cpp ^
     src/GD_AtlasParserM.cpp ^
     src/GD_BaseEngine.cpp ^
@@ -23,7 +18,6 @@ C:\WinLibs_MinGW\bin\g++ -Wall main.cpp -o Main.exe ^
     src/GD_ScenedGameEngine.cpp ^
     src/GD_SceneManager.cpp ^
     src/GD_TextObject.cpp ^
-    src/GD_Trn.cpp ^
     -LC:\SFML_3.0.2_MinGW\lib ^
     -DSFML_STATIC ^
     -lsfml-graphics-s -lsfml-window-s -lsfml-system-s ^

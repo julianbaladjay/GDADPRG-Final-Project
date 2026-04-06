@@ -12,6 +12,8 @@ class ACO_GameData{
         void setScore(int val);
         float getSpeed();
         void setSpeed(float val);
+        float getFuel();             
+        void setFuel(float val);      
         
         void addObjSnapshot(GD_GameObject* obj);
         void clearObjSnapshot();
@@ -20,6 +22,7 @@ class ACO_GameData{
         static ACO_GameData* myInstance;
         int score;
         float speed;
+        float fuel;
         std::vector<GD_GameObject*> snapshot;
         ACO_GameData();
         
