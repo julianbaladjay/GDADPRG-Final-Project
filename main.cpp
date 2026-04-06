@@ -171,6 +171,12 @@ public:
                 }
             }
 
+            // --- NEW: Fuel power-up spawn (atlas key "70") ---
+            GD_ModularObject* fuelPowerup = ACO_GameCharFactory::makeFuelPowerup("fuel_powerup_obj", 50);
+            positionRoadObject(fuelPowerup, 1 + (rand() % 4), -3);
+            addObject(fuelPowerup);
+
+
             addObject(new GD_TextObject("score", "SCORE: 0", 20, 10));
             addObject(new GD_TextObject("fuel", "FUEL: 100", 20, 40));
         }
@@ -214,6 +220,18 @@ public:
             }
         }
 
+        // --- Fuel power-up movement ---
+        GD_ModularObject* fuelPowerup = (GD_ModularObject*)findObject("fuel_powerup_obj");
+        if (fuelPowerup) {
+            fuelPowerup->setTileXY(fuelPowerup->getTileX(), fuelPowerup->getTileY() + 1);
+            fuelPowerup->getSprite()->move({250.0f, 0.0f});
+
+            if (fuelPowerup->getTileY() > 12) {
+                positionRoadObject(fuelPowerup, 1 + (rand() % 4), -3);
+            }
+        }
+
+
         // Collision check - only if game is still active
         if (fuel > 0) {
             collisionSystem.listen(this, [&](GD_ModularObject* objA, GD_ModularObject* objB) {
@@ -230,7 +248,21 @@ public:
                         fuel -= 10.0f; // Decrease fuel on collision
                         g_finalScore = score;
                     }
-                }
+
+                    // --- Fuel power-up collision ---
+                    if ((objA->getName() == "fuel_powerup_obj") || (objB->getName() == "fuel_powerup_obj")) {
+                        fuel = std::min(fuel + 10.0f, 100.0f);
+
+                        GD_TextObject* fuelTxt = (GD_TextObject*)findObject("fuel");
+                        std::stringstream ss;
+                        ss << std::fixed << std::setprecision(1) << fuel;
+                        fuelTxt->setText("FUEL: " + ss.str());
+
+                        GD_ModularObject* powerupObj = (objA->getName() == "fuel_powerup_obj" ? objA : objB);
+                        positionRoadObject(powerupObj, 1 + (rand() % 4), -3);
+                    }
+
+                    }
             });
         }
 
