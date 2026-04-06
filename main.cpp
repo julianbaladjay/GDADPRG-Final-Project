@@ -655,7 +655,6 @@ class WinScene : public GD_Scene {
             addObject(new ACO_Background("bg4","7",50,12,1,500,0));
             addObject(new ACO_Background("bg5","0",50,12,6,550,0));
             addObject(new GD_TextObject("winText", "YOU WIN!", 50,100));
-            //addObject(new GD_TextObject("finalScore", "FINAL SCORE: " + std::to_string(g_finalScore), 200, 250));
 
             GD_TextObject* scoreText = new GD_TextObject("final-score","FINAL SCORE: " + std::to_string(g_finalScore), 50, 150);
             addObject(scoreText);
@@ -685,40 +684,6 @@ class WinScene : public GD_Scene {
             buttons.clear();
             removeAllObjects();
         }
-
-        // void keyPressTrigger(sf::Keyboard::Scan keyCode){
-
-        //     if (keyCode == sf::Keyboard::Scan::Up) {
-        //         buttons[selectedIndex]->toggleSelected();
-        //         selectedIndex = (selectedIndex - 1) % buttons.size();
-        //         buttons[selectedIndex]->toggleSelected();
-        //     }
-
-        //     else if (keyCode == sf::Keyboard::Scan::Down) {
-        //         buttons[selectedIndex]->toggleSelected();
-        //         selectedIndex = (selectedIndex + 1) % buttons.size();
-        //         buttons[selectedIndex]->toggleSelected();
-        //     }
-
-        //     else if (keyCode == sf::Keyboard::Scan::Enter) {
-        //         GD_SceneManager* sman = GD_SceneManager::createInstance();
-        //         ACO_GameData* gameData = ACO_GameData::createInstance();
-
-        //         if (buttons[selectedIndex]->getName() == "btn-restart") {
-        //             gameData->clearObjSnapshot();
-        //             gameData->setScore(0);
-        //             gameData->setFuel(100.0f);
-        //             sman->loadScene("GameScene");
-        //         }
-        //         else if (buttons[selectedIndex]->getName() == "btn-menu") {
-        //             gameData->clearObjSnapshot();
-        //             sman->loadScene("MenuScene");
-        //         }
-        //         else if (buttons[selectedIndex]->getName() == "btn-quit") {
-        //             exit(0);
-        //         }
-        //     }
-        // }
 
         void keyPressTrigger(sf::Keyboard::Scan keyCode){
             if (keyCode == sf::Keyboard::Scan::Up) {
