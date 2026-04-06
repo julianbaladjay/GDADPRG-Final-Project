@@ -1,4 +1,5 @@
 #include <SFML/Graphics.hpp>
+#include <SFML/Audio.hpp>
 
 #include "src/GD_BaseEngine.h"
 #include "src/GD_GameResource.h"
@@ -87,7 +88,9 @@ private:
     int score;
     CollisionSystem collisionSystem;
     const int TRAFFIC_CAR_POOL_SIZE = 10;
-    
+
+    sf::Music bgMusic;
+
     // Helper method to position road objects with offset
     void positionRoadObject(GD_ModularObject* obj, int tileX, int tileY) {
         obj->setTileXY(tileX, tileY);
@@ -106,6 +109,15 @@ public:
         void onLoad() override {
         ACO_GameData* gameData = ACO_GameData::createInstance();
         auto snapshot = gameData->getObjSnapshot();
+
+        if (!bgMusic.openFromFile("music/cruise_control.mp3")) {
+            std::cerr << "Error loading background music!" << std::endl;
+        } else {
+            bgMusic.setLooping(true);  // loop forever
+            bgMusic.setVolume(50);   // volume 0–100
+            bgMusic.play();
+        }
+
 
         if (!snapshot.empty()) {
             // Restore previous objects
@@ -254,6 +266,9 @@ public:
 
                         score += 100;
 
+                        //cheat to demonstrate win condition
+                        //score += 10000;
+
                         GD_TextObject* fuelTxt = (GD_TextObject*)findObject("fuel");
                         std::stringstream ss;
                         ss << std::fixed << std::setprecision(1) << fuel;
@@ -309,6 +324,8 @@ public:
         gameData->setScore(score);
         gameData->setSpeed(1.0f); // or whatever speed you use
         gameData->setFuel(fuel);  // you may need to add fuel tracking
+
+        bgMusic.stop();
     }
 
     // Handle keyboard input
@@ -620,25 +637,121 @@ public:
 };
 
 class WinScene : public GD_Scene {
-public:
-    WinScene() : GD_Scene("WinScene") {}
+    private:
+    int selectedIndex;
+    std::vector<ACO_Button*> buttons;
+    int finalScore;
 
-    void onLoad() override {
-        addObject(new GD_TextObject("winText", "YOU WIN!", 200, 200));
-        addObject(new GD_TextObject("finalScore", "FINAL SCORE: " + std::to_string(g_finalScore), 200, 250));
-    }
+    public:
+        WinScene() : GD_Scene("WinScene"), selectedIndex(0) {}
 
-    void onUnload() override {
-        // Nothing special to save for win scene
-        removeAllObjects();
-    }
+        void onLoad() override {
+            buttons.clear();
+            selectedIndex = 0;
 
-    void keyPressTrigger(sf::Keyboard::Scan keyCode){
-        if (keyCode == sf::Keyboard::Scan::Enter) {
-            GD_SceneManager* sman = GD_SceneManager::createInstance();
-            sman->loadScene("MainMenu");
+            addObject(new ACO_Background("bg","0",50,12,5,0,0));
+            addObject(new ACO_Background("bg2","5",50,12,1,250,0));
+            addObject(new ACO_Background("bg3","6",50,12,4,300,0));
+            addObject(new ACO_Background("bg4","7",50,12,1,500,0));
+            addObject(new ACO_Background("bg5","0",50,12,6,550,0));
+            addObject(new GD_TextObject("winText", "YOU WIN!", 50,100));
+            //addObject(new GD_TextObject("finalScore", "FINAL SCORE: " + std::to_string(g_finalScore), 200, 250));
+
+            GD_TextObject* scoreText = new GD_TextObject("final-score","FINAL SCORE: " + std::to_string(g_finalScore), 50, 150);
+            addObject(scoreText);
+
+            ACO_Button* restartBtn = new ACO_Button("btn-restart","RESTART");
+            restartBtn->setPosition(300, 250);
+            restartBtn->setSize(200, 80);
+            restartBtn->toggleSelected();
+            buttons.push_back(restartBtn);
+            addObject(restartBtn);
+
+            ACO_Button* menuBtn = new ACO_Button("btn-menu","MAIN MENU");
+            menuBtn->setPosition(300, 350);
+            menuBtn->setSize(200, 80);
+            buttons.push_back(menuBtn);
+            addObject(menuBtn);
+
+            ACO_Button* quitBtn = new ACO_Button("btn-quit","QUIT");
+            quitBtn->setPosition(300, 450);
+            quitBtn->setSize(200, 80);
+            buttons.push_back(quitBtn);
+            addObject(quitBtn);
         }
-    }
+
+        void onUnload() override {
+            // Nothing special to save for win scene
+            buttons.clear();
+            removeAllObjects();
+        }
+
+        // void keyPressTrigger(sf::Keyboard::Scan keyCode){
+
+        //     if (keyCode == sf::Keyboard::Scan::Up) {
+        //         buttons[selectedIndex]->toggleSelected();
+        //         selectedIndex = (selectedIndex - 1) % buttons.size();
+        //         buttons[selectedIndex]->toggleSelected();
+        //     }
+
+        //     else if (keyCode == sf::Keyboard::Scan::Down) {
+        //         buttons[selectedIndex]->toggleSelected();
+        //         selectedIndex = (selectedIndex + 1) % buttons.size();
+        //         buttons[selectedIndex]->toggleSelected();
+        //     }
+
+        //     else if (keyCode == sf::Keyboard::Scan::Enter) {
+        //         GD_SceneManager* sman = GD_SceneManager::createInstance();
+        //         ACO_GameData* gameData = ACO_GameData::createInstance();
+
+        //         if (buttons[selectedIndex]->getName() == "btn-restart") {
+        //             gameData->clearObjSnapshot();
+        //             gameData->setScore(0);
+        //             gameData->setFuel(100.0f);
+        //             sman->loadScene("GameScene");
+        //         }
+        //         else if (buttons[selectedIndex]->getName() == "btn-menu") {
+        //             gameData->clearObjSnapshot();
+        //             sman->loadScene("MenuScene");
+        //         }
+        //         else if (buttons[selectedIndex]->getName() == "btn-quit") {
+        //             exit(0);
+        //         }
+        //     }
+        // }
+
+        void keyPressTrigger(sf::Keyboard::Scan keyCode){
+            if (keyCode == sf::Keyboard::Scan::Up) {
+                buttons[selectedIndex]->toggleSelected();
+                selectedIndex = (selectedIndex - 1 + buttons.size()) % buttons.size();
+                buttons[selectedIndex]->toggleSelected();
+            }
+            else if (keyCode == sf::Keyboard::Scan::Down) {
+                buttons[selectedIndex]->toggleSelected();
+                selectedIndex = (selectedIndex + 1) % buttons.size();
+                buttons[selectedIndex]->toggleSelected();
+            }
+            else if (keyCode == sf::Keyboard::Scan::Enter) {
+                GD_SceneManager* sman = GD_SceneManager::createInstance();
+                ACO_GameData* gameData = ACO_GameData::createInstance();
+
+                if (buttons[selectedIndex]->getName() == "btn-restart") {
+                    gameData->clearObjSnapshot();
+                    gameData->setScore(0);
+                    gameData->setFuel(100.0f);
+                    sman->loadScene("GameScene");
+                }
+                else if (buttons[selectedIndex]->getName() == "btn-menu") {
+                    gameData->clearObjSnapshot();
+                    sman->loadScene("MenuScene");
+                }
+                else if (buttons[selectedIndex]->getName() == "btn-quit") {
+                    exit(0);
+                }
+            }
+        }
+
+        void keyReleaseTrigger(sf::Keyboard::Scan){}   
 };
 
 class Game: public GD_ScenedGameEngine {
@@ -671,6 +784,8 @@ public:
             pause->keyPressTrigger(keyCode);
         if (auto gameover = dynamic_cast<GameOverScene*>(sman->getCurrentScene()))
             gameover->keyPressTrigger(keyCode);
+        if(auto win = dynamic_cast<WinScene*>(sman->getCurrentScene()))
+            win->keyPressTrigger(keyCode);
     }
 
     void keyReleaseTrigger(sf::Keyboard::Scan keyCode) override {
@@ -685,6 +800,8 @@ public:
             pause->keyReleaseTrigger(keyCode);
         if (auto gameover = dynamic_cast<GameOverScene*>(sman->getCurrentScene()))
             gameover->keyReleaseTrigger(keyCode);
+        if(auto win = dynamic_cast<WinScene*>(sman->getCurrentScene()))
+            win->keyReleaseTrigger(keyCode);
     }
 
     ~Game() {

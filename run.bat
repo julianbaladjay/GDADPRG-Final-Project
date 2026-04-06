@@ -20,8 +20,9 @@ C:\WinLibs_MinGW\bin\g++ -Wall main.cpp -o Main.exe ^
     src/GD_TextObject.cpp ^
     -LC:\SFML_3.0.2_MinGW\lib ^
     -DSFML_STATIC ^
-    -lsfml-graphics-s -lsfml-window-s -lsfml-system-s ^
-    -lopengl32 -lfreetype -lwinmm -lgdi32 -lsfml-main
+    -lsfml-graphics-s -lsfml-window-s -lsfml-system-s -lsfml-main ^
+    -lsfml-audio ^
+    -lfreetype -lopengl32 -lwinmm -lgdi32
 
 IF EXIST Main.exe cls
 IF EXIST Main.exe CALL Main.exe
