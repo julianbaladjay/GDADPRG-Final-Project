@@ -171,7 +171,7 @@ public:
                 }
             }
 
-            // --- NEW: Fuel power-up spawn (atlas key "70") ---
+            // Fuel spawn
             GD_ModularObject* fuelPowerup = ACO_GameCharFactory::makeFuelPowerup("fuel_powerup_obj", 50);
             positionRoadObject(fuelPowerup, 1 + (rand() % 4), -3);
             addObject(fuelPowerup);
@@ -220,7 +220,6 @@ public:
             }
         }
 
-        // --- Fuel power-up movement ---
         GD_ModularObject* fuelPowerup = (GD_ModularObject*)findObject("fuel_powerup_obj");
         if (fuelPowerup) {
             fuelPowerup->setTileXY(fuelPowerup->getTileX(), fuelPowerup->getTileY() + 1);
@@ -249,7 +248,7 @@ public:
                         g_finalScore = score;
                     }
 
-                    // --- Fuel power-up collision ---
+                    // Fuel collision
                     if ((objA->getName() == "fuel_powerup_obj") || (objB->getName() == "fuel_powerup_obj")) {
                         fuel = std::min(fuel + 10.0f, 100.0f);
 
@@ -278,7 +277,7 @@ public:
             return;
         }
 
-        // --- NEW: Win condition ---
+        // win condition
         if (score >= 20000) {
             g_finalScore = score;
             GD_SceneManager* sman = GD_SceneManager::createInstance();
@@ -602,14 +601,12 @@ public:
             ACO_GameData* gameData = ACO_GameData::createInstance();
 
             if (buttons[selectedIndex]->getName() == "btn-restart") {
-                //GD_SceneManager* sman = GD_SceneManager::createInstance();
                 gameData->clearObjSnapshot();
                 gameData->setScore(0);
                 gameData->setFuel(100.0f);
                 sman->loadScene("GameScene");
             }
             else if (buttons[selectedIndex]->getName() == "btn-menu") {
-                //GD_SceneManager* sman = GD_SceneManager::createInstance();
                 gameData->clearObjSnapshot();
                 sman->loadScene("MenuScene");
             }
