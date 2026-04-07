@@ -257,6 +257,8 @@ public:
                     }
                     if (isTrafficCar) {
                         fuel -= 10.0f; // Decrease fuel on collision
+                        //score -= 150;
+                        score = std::max(score - 150.0f, 0.0f);
                         g_finalScore = score;
                     }
 
@@ -293,7 +295,7 @@ public:
         }
 
         // win condition
-        if (score >= 20000) {
+        if (score >= 25000) {
             g_finalScore = score;
             GD_SceneManager* sman = GD_SceneManager::createInstance();
             sman->loadScene("WinScene");   // You’ll need to create this scene
@@ -363,11 +365,21 @@ class MenuScene : public GD_Scene {
 private:
     int selectedIndex;
     std::vector<ACO_Button*> buttons;
+    sf::Music bgMusic;
 
 public:
     MenuScene() : GD_Scene("MenuScene"), selectedIndex(0) {}
 
     void onLoad() override {
+
+        if (!bgMusic.openFromFile("music/the_championship.mp3")) {
+            std::cerr << "Error loading background music!" << std::endl;
+        } else {
+            bgMusic.setLooping(true);  // loop forever
+            bgMusic.setVolume(50);   // volume 0–100
+            bgMusic.play();
+        }
+
         // Clear buttons vector and reset selection
         buttons.clear();
         selectedIndex = 0;
@@ -402,6 +414,7 @@ public:
     void onUnload() override {
         buttons.clear();
         removeAllObjects();
+        bgMusic.stop();
     }
 
     void keyPressTrigger(sf::Keyboard::Scan keyCode){
@@ -554,12 +567,14 @@ private:
     int selectedIndex;
     std::vector<ACO_Button*> buttons;
     int finalScore;
+    sf::Music bgMusic;
 
 public:
     GameOverScene() : GD_Scene("GameOver"), selectedIndex(0), finalScore(0) {}
 
     void onLoad() override {
         // Clear buttons vector and reset selection
+
         buttons.clear();
         selectedIndex = 0;
         
@@ -641,6 +656,7 @@ class WinScene : public GD_Scene {
     int selectedIndex;
     std::vector<ACO_Button*> buttons;
     int finalScore;
+    sf::Music bgMusic;
 
     public:
         WinScene() : GD_Scene("WinScene"), selectedIndex(0) {}
@@ -648,6 +664,14 @@ class WinScene : public GD_Scene {
         void onLoad() override {
             buttons.clear();
             selectedIndex = 0;
+
+            if (!bgMusic.openFromFile("music/final_lap.mp3")) {
+                std::cerr << "Error loading background music!" << std::endl;
+            } else {
+                bgMusic.setLooping(true);  // loop forever
+                bgMusic.setVolume(50);   // volume 0–100
+                bgMusic.play();
+            }
 
             addObject(new ACO_Background("bg","0",50,12,5,0,0));
             addObject(new ACO_Background("bg2","5",50,12,1,250,0));
@@ -683,6 +707,7 @@ class WinScene : public GD_Scene {
             // Nothing special to save for win scene
             buttons.clear();
             removeAllObjects();
+            bgMusic.stop();
         }
 
         void keyPressTrigger(sf::Keyboard::Scan keyCode){
